@@ -859,7 +859,7 @@ mod tests {
             ..Default::default()
         }));
         for t in &themes {
-            let high = t.id == "high-contrast" || t.light.focus_ring == t.light.accent;
+            let high = t.id == "high-contrast" || t.light.field_border == t.light.text;
             let min = if high { 7.0 } else { 4.5 };
             for p in [&t.light, &t.dark] {
                 let pairs = [
@@ -1150,6 +1150,46 @@ mod tests {
                         ratio(line, bg)
                     );
                 }
+            }
+        }
+    }
+
+    /// Regression for #2603: derived themes keep `muted` readable (>= 4.5:1 on both the window
+    /// and the list) yet clearly quieter (~4.5-5.5:1) than primary text instead of collapsing
+    /// near black/white.
+    #[test]
+    fn derived_themes_keep_muted_distinct_from_text_and_readable() {
+        use crate::derive::contrast;
+        for t in builtins()
+            .iter()
+            .filter(|t| t.id != "classic" && t.id != "high-contrast")
+        {
+            for p in [&t.light, &t.dark] {
+                let on_window = contrast(p.muted, p.window);
+                let on_list = contrast(p.muted, p.list);
+                let text_on_list = contrast(p.text, p.list);
+                assert!(
+                    (4.5..=5.8).contains(&on_window),
+                    "{} {}: muted contrast on window {on_window:.2} ({:?} on {:?})",
+                    t.id,
+                    p.dark,
+                    p.muted,
+                    p.window
+                );
+                assert!(
+                    on_list >= 4.5,
+                    "{} {}: muted contrast on list {on_list:.2}",
+                    t.id,
+                    p.dark
+                );
+                assert!(
+                    text_on_list - on_list >= 5.0,
+                    "{} {}: muted {:?} ({on_list:.2}) too close to text {:?} ({text_on_list:.2})",
+                    t.id,
+                    p.dark,
+                    p.muted,
+                    p.text
+                );
             }
         }
     }
